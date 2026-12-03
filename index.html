@@ -1,0 +1,137 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#18181b">
+    <title>Profile Card Generator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="app-shell">
+        <header class="site-header">
+            <a class="brand" href="/" aria-label="Profile Studio home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+                </span>
+                <span>Profile Studio</span>
+            </a>
+            <span class="header-label">PROFILE BUILDER</span>
+        </header>
+
+        <section class="workspace" aria-label="Profile card generator">
+            <div class="editor-panel">
+                <div class="panel-heading">
+                    <p class="eyebrow">CREATE YOUR CARD</p>
+                    <h1>Make it personal.</h1>
+                    <p>Tell us a little about yourself and create a profile card to share.</p>
+                </div>
+
+                <form class="profile-form" action="/generate" method="POST">
+                    <div class="field">
+                        <label for="name">Name</label>
+                        <input id="name" type="text" name="name" value="{{ profile.name if profile else '' }}" placeholder="Alex Morgan" maxlength="60" required>
+                    </div>
+
+                    <div class="field">
+                        <label for="bio">Bio</label>
+                        <textarea id="bio" name="bio" placeholder="Designer, explorer, and lifelong learner." maxlength="180" required>{{ profile.bio if profile else '' }}</textarea>
+                        <div class="character-count"><span id="bio-count">{{ profile.bio|length if profile else 0 }}</span>/180</div>
+                    </div>
+
+                    <div class="field">
+                        <label for="image_url">Photo URL <span>Optional</span></label>
+                        <input id="image_url" type="url" name="image_url" value="{{ profile.image_url if profile else '' }}" placeholder="https://example.com/photo.jpg">
+                    </div>
+
+                    {% if error %}
+                        <p class="error" role="alert">{{ error }}</p>
+                    {% endif %}
+
+                    <button class="generate-button" type="submit">
+                        <span>Generate card</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                </form>
+            </div>
+
+            <div class="preview-panel">
+                <p class="preview-label">LIVE PREVIEW</p>
+                <article class="profile-card" id="profile-card">
+                    <div class="card-cover">
+                        <div class="cover-orbit orbit-one"></div>
+                        <div class="cover-orbit orbit-two"></div>
+                    </div>
+                    <div class="card-content">
+                        <div class="avatar-wrap">
+                            {% if profile and profile.image_url %}
+                                <img id="preview-image" src="{{ profile.image_url }}" alt="{{ profile.name }}">
+                            {% else %}
+                                <div class="avatar-placeholder" id="preview-placeholder" aria-label="Profile placeholder">
+                                    <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+                                </div>
+                                <img id="preview-image" hidden alt="">
+                            {% endif %}
+                            <span class="status-dot" title="Online"></span>
+                        </div>
+                        <div class="profile-details">
+                            <h2 id="preview-name">{{ profile.name if profile else 'Your Name' }}</h2>
+                            <p id="preview-bio">{{ profile.bio if profile else 'Your story starts here. Add a short bio to introduce yourself.' }}</p>
+                        </div>
+                        <div class="card-actions">
+                            <button type="button" id="copy-button" aria-label="Copy profile">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
+                                <span>Copy profile</span>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const nameInput = document.getElementById('name');
+        const bioInput = document.getElementById('bio');
+        const imageInput = document.getElementById('image_url');
+        const previewName = document.getElementById('preview-name');
+        const previewBio = document.getElementById('preview-bio');
+        const previewImage = document.getElementById('preview-image');
+        const bioCount = document.getElementById('bio-count');
+
+        function updatePreview() {
+            previewName.textContent = nameInput.value.trim() || 'Your Name';
+            previewBio.textContent = bioInput.value.trim() || 'Your story starts here. Add a short bio to introduce yourself.';
+            bioCount.textContent = bioInput.value.length;
+        }
+
+        nameInput.addEventListener('input', updatePreview);
+        bioInput.addEventListener('input', updatePreview);
+
+        imageInput.addEventListener('change', () => {
+            if (!imageInput.value) return;
+            previewImage.hidden = false;
+            previewImage.src = imageInput.value;
+            previewImage.alt = nameInput.value.trim() || 'Profile photo';
+            const placeholder = document.getElementById('preview-placeholder');
+            if (placeholder) placeholder.hidden = true;
+        });
+
+        document.getElementById('copy-button').addEventListener('click', async function () {
+            const text = `${previewName.textContent}\n${previewBio.textContent}`;
+            try {
+                await navigator.clipboard.writeText(text);
+                const label = this.querySelector('span');
+                label.textContent = 'Copied!';
+                setTimeout(() => label.textContent = 'Copy profile', 1600);
+            } catch (_) {}
+        });
+
+        updatePreview();
+    </script>
+</body>
+</html>
